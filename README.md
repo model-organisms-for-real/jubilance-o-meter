@@ -1,106 +1,50 @@
-# Jubilance-o-meter
+# ✨ Jubilance-o-meter ✨
 
-A tiny dashboard for tracking a team's **jubilance** — a 0–100 morale-ish metric —
-with a big gauge and a history line. Anyone can watch; a small allowlist of
-GitHub users can vote.
+A tiny dashboard that tracks team **jubilance**, on a 0–100
+scale. A big gauge shows the current value and a chart shows how it's moved over
+time. Anyone can watch; only an allowlist of GitHub users can vote. Each vote
+*nudges* a shared value rather than replacing it (`V ← V + 0.25·(your vote − V)`),
+so the meter has inertia and recent votes weigh more.
 
-Built with Next.js (App Router), Auth.js (GitHub OAuth), and Neon Postgres.
-Deploys free on Vercel.
 
-## How the meter works (formula "B")
+Built with Next.js (App Router), Auth.js (GitHub OAuth), and Neon Postgres;
+deploys free on Vercel.
 
-There is a single shared value `V`. Each vote `x` (0–100) **nudges** it:
+## What it looks like
 
-```
-V ← V + α·(x − V)
-```
 
-with `V₀ = 50` (neutral) and `α = 0.25` by default. So one vote can't slam the
-meter to an extreme — it has inertia, and recent votes weigh more than old ones.
+![Jubilance gauge](img/gauge.png)
 
-The **submission log is the source of truth**: the current value and the whole
-history line are both computed by folding this formula over the log
-(`src/lib/meter.ts`). Re-tuning `α`/`V₀` recomputes all of history — no data is
-lost. Tune them in `DEFAULT_CONFIG` in that file.
-
-## Local setup
+## Run it
 
 Prereqs: Node 18+.
 
 ```bash
 npm install
-cp .env.example .env.local   # then fill in the values below
+cp .env.example .env.local      # then fill in the four values
+npm run dev                     # http://localhost:3000   (npm test runs the meter tests)
 ```
 
-### 1. GitHub OAuth app
+The four values in `.env.local` (all documented in `.env.example`):
 
-<https://github.com/settings/developers> → **New OAuth App**
+- **`AUTH_GITHUB_ID` / `AUTH_GITHUB_SECRET`** — from a
+  [GitHub OAuth app](https://github.com/settings/developers); set its callback URL
+  to `<base-url>/api/auth/callback/github`.
+- **`AUTH_SECRET`** — run `npx auth secret`.
+- **`DATABASE_URL`** — a [Neon](https://neon.tech) Postgres string. Create the table
+  once: `psql "$DATABASE_URL" -f db/schema.sql` (or paste `db/schema.sql` into Neon's
+  SQL editor).
 
-- Homepage URL: `http://localhost:3000`
-- Authorization callback URL: `http://localhost:3000/api/auth/callback/github`
+Then list your team's GitHub usernames in `src/lib/allowlist.ts` — only they can vote.
 
-Copy the **Client ID** → `AUTH_GITHUB_ID` and a generated **Client secret** →
-`AUTH_GITHUB_SECRET` in `.env.local`.
+## Deploy (Vercel)
 
-### 2. Auth secret
+Push to GitHub, import at [vercel.com/new](https://vercel.com/new), add the same four
+env vars in project settings, point a GitHub OAuth app's callback at
+`https://<your-app>.vercel.app/api/auth/callback/github`, and run `db/schema.sql`
+against your production database once. (Vercel's free Hobby tier is non-commercial
+use only — fine for an open-source internal tool.)
 
-```bash
-npx auth secret        # prints/sets AUTH_SECRET
-```
+## Built by
 
-### 3. Neon database
-
-Create a project at <https://neon.tech>, copy the **pooled** connection string
-into `DATABASE_URL`, then create the table:
-
-```bash
-psql "$DATABASE_URL" -f db/schema.sql
-```
-
-(or paste `db/schema.sql` into Neon's SQL editor.)
-
-### 4. Voter allowlist
-
-Edit `src/lib/allowlist.ts` and replace the placeholder with your four GitHub
-usernames. Only these logins can vote; everyone can view.
-
-### 5. Run
-
-```bash
-npm run dev      # http://localhost:3000
-npm test         # meter logic unit tests
-```
-
-## Deploy to Vercel
-
-1. Push the repo to GitHub and import it at <https://vercel.com/new>.
-2. Add the same four env vars (`AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`,
-   `AUTH_SECRET`, `DATABASE_URL`) in the Vercel project settings.
-3. Register a **second** GitHub OAuth app (or add a callback) for your
-   production URL: `https://<your-app>.vercel.app/api/auth/callback/github`.
-4. Run `db/schema.sql` against your production Neon database once.
-
-> Vercel's free Hobby tier is non-commercial use only — fine for this
-> open-source internal tool.
-
-## Security model
-
-- **Read:** the home page is fully public; no login needed to see the meter.
-- **Write:** `POST /api/vote` requires a signed-in GitHub user **and** a login on
-  the allowlist, and validates the value is an integer 0–100 before it touches
-  the DB.
-- Secrets live only in env vars; nothing sensitive is committed.
-
-## Project layout
-
-```
-src/lib/meter.ts        formula B fold (pure, tested)
-src/lib/meter.test.ts   intent-encoding unit tests
-src/lib/allowlist.ts    who may vote
-src/lib/db.ts           Neon queries
-src/auth.ts             Auth.js + GitHub config
-src/app/page.tsx        server component: reads DB, renders gauge + chart
-src/app/components/      Gauge (SVG), History (Recharts), VotePanel
-src/app/api/vote/       gated vote endpoint
-db/schema.sql           one table
-```
+[TheRootOf3](https://github.com/TheRootOf3) for Model Organisms For Real.
