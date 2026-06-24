@@ -2,12 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { DEFAULT_CONFIG } from "@/lib/meter";
-
-// Pulled from the meter formula so the help text can't drift out of sync if
-// these are ever retuned.
-const NUDGE_PCT = Math.round(DEFAULT_CONFIG.alpha * 100);
-const START = DEFAULT_CONFIG.initial;
 
 export function VotePanel({ current }: { current: number }) {
   const router = useRouter();
@@ -56,10 +50,9 @@ export function VotePanel({ current }: { current: number }) {
       </div>
       {showHelp && (
         <p className="help-text">
-          There&apos;s one shared team score, starting at {START}. Each
-          submission nudges it {NUDGE_PCT}% of the way toward your number — so a
-          single vote never slams the meter to an extreme, and more recent votes
-          carry more weight.
+          Each teammate has their own jubilance curve, and submitting adds a
+          point to yours. The team score is the average of everyone who has
+          submitted so far, at each moment in time.
         </p>
       )}
       <input
