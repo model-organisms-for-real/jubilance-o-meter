@@ -2,9 +2,9 @@
 
 A tiny dashboard that tracks team **jubilance**, on a 0–100
 scale. A big gauge shows the current value and a chart shows how it's moved over
-time. Anyone can watch; only an allowlist of GitHub users can vote. Each vote
-*nudges* a shared value rather than replacing it (`V ← V + 0.25·(your vote − V)`),
-so the meter has inertia and recent votes weigh more.
+time. Anyone can watch; only an allowlist of GitHub users can vote. Each teammate has
+their own jubilance curve, and the team score is the mean over everyone who has
+submitted so far — shown live on the gauge and over time on the chart.
 
 
 Built with Next.js (App Router), Auth.js (GitHub OAuth), and Neon Postgres;
