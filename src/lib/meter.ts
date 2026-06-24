@@ -1,14 +1,17 @@
 /**
- * Jubilance — per-person curves with a "submitted-so-far" team mean.
+ * Jubilance meter — formula "B" (nudge / inertia).
  *
- * Every teammate has their own jubilance curve, built from their submissions
- * (linearly interpolated between points, held flat after their last). At each
- * moment the team score is the MEAN over the people who have submitted by then —
- * the denominator grows from 1 to 4 as teammates join. We sample that mean at
- * the union of all submission timestamps, which is exact for piecewise-linear
- * curves.
+ * There is a single shared team value V. Each submission x in [0, 100] nudges it:
  *
- * The submission log remains the single source of truth.
+ *     V <- V + alpha * (x - V)
+ *
+ * The submission log is the source of truth. Both the current meter and the
+ * full history line are produced by folding this formula over the log in
+ * chronological order — so the gauge can never disagree with the chart, and
+ * re-tuning alpha/initial recomputes all of history without losing data.
+ *
+ * Because every step is a convex combination of values already in [0, 100],
+ * V provably stays in [0, 100]; no clamping is needed.
  */
 
 export interface Submission {
@@ -17,71 +20,72 @@ export interface Submission {
   createdAt: Date;
 }
 
-/** Neutral reading shown when nobody has submitted yet. */
-export const NEUTRAL = 50;
-
-export interface TeamRow {
-  t: number; // epoch milliseconds
-  mean: number; // team mean over people who have submitted by t
-  values: Record<string, number | null>; // login -> value at t (null before they join)
+export interface MeterConfig {
+  /** Starting value before anyone has voted. */
+  initial: number;
+  /** Nudge strength in [0, 1]. Higher = twitchier; lower = more inertia. */
+  alpha: number;
 }
 
-export interface TeamSeries {
-  current: number; // team mean at the latest submission (the gauge value)
-  logins: string[]; // people who have submitted, in first-appearance order
-  rows: TeamRow[]; // sampled at the union of submission timestamps
+export const DEFAULT_CONFIG: MeterConfig = { initial: 50, alpha: 0.25 };
+
+export interface MeterPoint {
+  createdAt: Date;
+  githubLogin: string;
+  value: number; // the individual submission
+  meter: number; // team value V immediately after this submission
 }
 
-type Point = { t: number; value: number };
+export interface MeterState {
+  current: number;
+  points: MeterPoint[];
+}
 
-/** A person's curve value at time t — linear between points, flat outside. */
-function valueAt(points: Point[], t: number): number {
-  if (t <= points[0].t) return points[0].value;
-  const last = points[points.length - 1];
-  if (t >= last.t) return last.value;
-  for (let i = 1; i < points.length; i++) {
-    const b = points[i];
-    if (t <= b.t) {
-      const a = points[i - 1];
-      if (b.t === a.t) return b.value;
-      return a.value + ((t - a.t) / (b.t - a.t)) * (b.value - a.value);
-    }
+function assertConfig(config: MeterConfig): void {
+  if (config.alpha < 0 || config.alpha > 1) {
+    throw new RangeError(`alpha must be in [0, 1], got ${config.alpha}`);
   }
-  return last.value;
+  if (config.initial < 0 || config.initial > 100) {
+    throw new RangeError(`initial must be in [0, 100], got ${config.initial}`);
+  }
 }
 
-export function computeTeam(submissions: readonly Submission[]): TeamSeries {
-  const byLogin = new Map<string, Point[]>();
-  for (const s of submissions) {
-    const pts = byLogin.get(s.githubLogin) ?? [];
-    pts.push({ t: s.createdAt.getTime(), value: s.value });
-    byLogin.set(s.githubLogin, pts);
-  }
-  for (const pts of byLogin.values()) pts.sort((a, b) => a.t - b.t);
+/**
+ * Fold the nudge formula over a submission log.
+ *
+ * Submissions are sorted by createdAt ascending before folding. JS sort is
+ * stable, so equal timestamps keep the caller's order — typically the DB's
+ * (created_at, id) order.
+ */
+export function computeMeter(
+  submissions: readonly Submission[],
+  config: MeterConfig = DEFAULT_CONFIG,
+): MeterState {
+  assertConfig(config);
 
-  const logins = [...byLogin.keys()];
-  const times = [
-    ...new Set(submissions.map((s) => s.createdAt.getTime())),
-  ].sort((a, b) => a - b);
+  const ordered = [...submissions].sort(
+    (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
+  );
 
-  const rows: TeamRow[] = times.map((t) => {
-    const values: Record<string, number | null> = {};
-    let sum = 0;
-    let n = 0;
-    for (const login of logins) {
-      const pts = byLogin.get(login)!;
-      if (t >= pts[0].t) {
-        const v = valueAt(pts, t);
-        values[login] = v;
-        sum += v;
-        n += 1;
-      } else {
-        values[login] = null; // hasn't joined yet
-      }
+  let v = config.initial;
+  const points: MeterPoint[] = [];
+  for (const s of ordered) {
+    if (s.value < 0 || s.value > 100) {
+      throw new RangeError(
+        `submission value must be in [0, 100], got ${s.value}`,
+      );
     }
-    return { t, mean: n ? sum / n : NEUTRAL, values };
-  });
+    v = v + config.alpha * (s.value - v);
+    points.push({
+      createdAt: s.createdAt,
+      githubLogin: s.githubLogin,
+      value: s.value,
+      meter: v,
+    });
+  }
 
-  const current = rows.length ? rows[rows.length - 1].mean : NEUTRAL;
-  return { current, logins, rows };
+  return {
+    current: points.length ? points[points.length - 1].meter : config.initial,
+    points,
+  };
 }

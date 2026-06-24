@@ -1,6 +1,6 @@
 import { auth, signIn, signOut } from "@/auth";
 import { getSubmissions } from "@/lib/db";
-import { computeTeam } from "@/lib/meter";
+import { computeMeter } from "@/lib/meter";
 import { isVoter } from "@/lib/allowlist";
 import { colorForLogin } from "@/lib/colors";
 import { Gauge } from "./components/Gauge";
@@ -11,20 +11,14 @@ import { VotePanel } from "./components/VotePanel";
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const { current, logins, rows } = computeTeam(await getSubmissions());
-  const people = logins.map((l) => ({ login: l, color: colorForLogin(l) }));
-  // Flatten to Recharts rows: one numeric key per person, plus the team mean.
-  const data = rows.map((r) => {
-    const row: Record<string, number | null> = {
-      t: r.t,
-      mean: Number(r.mean.toFixed(2)), // not drawn, but shown in the hover tooltip
-    };
-    for (const l of logins) {
-      const v = r.values[l];
-      row[l] = v === null ? null : Number(v.toFixed(2));
-    }
-    return row;
-  });
+  const { current, points } = computeMeter(await getSubmissions());
+  const data = points.map((p) => ({
+    t: p.createdAt.getTime(),
+    meter: Number(p.meter.toFixed(2)),
+    value: p.value,
+    // Per-submitter colour computed server-side; the username never leaves the server.
+    color: colorForLogin(p.githubLogin),
+  }));
 
   const session = await auth();
   const login = session?.githubLogin;
@@ -38,7 +32,7 @@ export default async function Home() {
 
       <section className="chart">
         <h2>History</h2>
-        <History data={data} people={people} />
+        <History data={data} />
       </section>
 
       <section className="controls">

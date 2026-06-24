@@ -11,67 +11,32 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import type { TooltipProps } from "recharts";
 
-export interface Person {
-  login: string;
-  color: string;
+export interface HistoryPoint {
+  t: number; // epoch milliseconds — a real time axis, equally spaced by elapsed time
+  meter: number; // team jubilance after this submission (the connected line)
+  value: number; // the raw value someone submitted (a dot)
+  color: string; // per-submitter colour; the username itself is never sent here
 }
 
-// A chart row: the timestamp, the team mean, and one numeric key per person
-// (null before that person's first submission).
-export type HistoryRow = Record<string, number | null>;
-
-// Custom tooltip: each present person's value in their colour, plus the team
-// mean (which is no longer drawn as a line but still reported on hover).
-function ChartTooltip({ active, payload, label }: TooltipProps<number, string>) {
-  if (!active || !payload || payload.length === 0) return null;
-  const mean = (payload[0].payload as HistoryRow).mean;
+// Coloured dot for each submission. Colour identifies the submitter without
+// naming them; `payload.color` is computed server-side from the login.
+function renderDot(props: {
+  cx?: number;
+  cy?: number;
+  index?: number;
+  payload?: HistoryPoint;
+}) {
+  const { cx, cy, index, payload } = props;
+  if (cx == null || cy == null || !payload) {
+    return <circle key={`dot-${index}`} r={0} />;
+  }
   return (
-    <div
-      style={{
-        background: "#181b22",
-        border: "1px solid #2a2f3a",
-        borderRadius: 8,
-        padding: "0.5rem 0.6rem",
-        fontSize: 12,
-        lineHeight: 1.5,
-      }}
-    >
-      <div style={{ color: "#9aa0a6", marginBottom: 4 }}>
-        {new Date(Number(label)).toLocaleString()}
-      </div>
-      {payload
-        .filter((p) => p.value != null)
-        .map((p) => (
-          <div key={String(p.dataKey)} style={{ color: p.color }}>
-            {p.name}: {Number(p.value).toFixed(1)}
-          </div>
-        ))}
-      {typeof mean === "number" && (
-        <div
-          style={{
-            color: "#f2f2f2",
-            fontWeight: 600,
-            marginTop: 4,
-            paddingTop: 4,
-            borderTop: "1px solid #2a2f3a",
-          }}
-        >
-          Team mean: {mean.toFixed(1)}
-        </div>
-      )}
-    </div>
+    <circle key={`dot-${index}`} cx={cx} cy={cy} r={4} fill={payload.color} />
   );
 }
 
-export function History({
-  data,
-  people,
-}: {
-  data: HistoryRow[];
-  people: Person[];
-}) {
+export function History({ data }: { data: HistoryPoint[] }) {
   if (data.length === 0) {
     return <p className="empty">No votes yet — the meter sits at neutral.</p>;
   }
@@ -95,22 +60,39 @@ export function History({
           fontSize={12}
         />
         <YAxis domain={[0, 100]} stroke="#9aa0a6" fontSize={12} />
-        <Tooltip content={<ChartTooltip />} />
+        <Tooltip
+          contentStyle={{
+            background: "#181b22",
+            border: "1px solid #2a2f3a",
+            borderRadius: 8,
+          }}
+          labelFormatter={(ms) => new Date(Number(ms)).toLocaleString()}
+          formatter={(v: number, name: string) => [v.toFixed(1), name]}
+        />
         <Legend />
-        {/* One smooth curve per teammate, held flat after their last submission. */}
-        {people.map((p) => (
-          <Line
-            key={p.login}
-            type="monotone"
-            dataKey={p.login}
-            name={p.login}
-            stroke={p.color}
-            strokeWidth={1.5}
-            dot={false}
-            connectNulls
-            isAnimationActive={false}
-          />
-        ))}
+        {/* Team jubilance: the connected line. */}
+        <Line
+          type="monotone"
+          dataKey="meter"
+          name="jubilance"
+          stroke="#5b8def"
+          strokeWidth={2}
+          dot={false}
+          legendType="line"
+          isAnimationActive={false}
+        />
+        {/* Individual submissions: dots coloured per (anonymous) submitter,
+            not connected and kept out of the legend. */}
+        <Line
+          dataKey="value"
+          name="submission"
+          stroke="none"
+          dot={renderDot}
+          activeDot={false}
+          legendType="none"
+          isAnimationActive={false}
+        />
+        {/* Drag the handles to zoom the time window; slide it to pan. */}
         <Brush
           dataKey="t"
           height={34}
