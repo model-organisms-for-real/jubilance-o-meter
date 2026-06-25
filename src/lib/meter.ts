@@ -23,7 +23,8 @@ export const NEUTRAL = 50;
 export interface TeamRow {
   t: number; // epoch milliseconds
   mean: number; // team mean over people who have submitted by t
-  values: Record<string, number | null>; // login -> value at t (null before they join)
+  values: Record<string, number | null>; // login -> interpolated value at t (null before they join)
+  actual: Record<string, number | null>; // login -> submitted value at t, else null (marks real votes)
 }
 
 export interface TeamSeries {
@@ -66,6 +67,7 @@ export function computeTeam(submissions: readonly Submission[]): TeamSeries {
 
   const rows: TeamRow[] = times.map((t) => {
     const values: Record<string, number | null> = {};
+    const actual: Record<string, number | null> = {};
     let sum = 0;
     let n = 0;
     for (const login of logins) {
@@ -78,8 +80,10 @@ export function computeTeam(submissions: readonly Submission[]): TeamSeries {
       } else {
         values[login] = null; // hasn't joined yet
       }
+      const point = pts.find((p) => p.t === t);
+      actual[login] = point ? point.value : null;
     }
-    return { t, mean: n ? sum / n : NEUTRAL, values };
+    return { t, mean: n ? sum / n : NEUTRAL, values, actual };
   });
 
   const current = rows.length ? rows[rows.length - 1].mean : NEUTRAL;

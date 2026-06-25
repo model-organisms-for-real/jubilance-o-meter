@@ -22,6 +22,8 @@ export default async function Home() {
     for (const l of logins) {
       const v = r.values[l];
       row[l] = v === null ? null : Number(v.toFixed(2));
+      const a = r.actual[l];
+      row[`${l}__pt`] = a === null ? null : Number(a.toFixed(2)); // dot only at real submissions
     }
     return row;
   });
