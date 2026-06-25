@@ -42,7 +42,7 @@ function ChartTooltip({ active, payload, label }: TooltipProps<number, string>) 
         {new Date(Number(label)).toLocaleString()}
       </div>
       {payload
-        .filter((p) => p.value != null)
+        .filter((p) => p.value != null && !String(p.dataKey).endsWith("__pt"))
         .map((p) => (
           <div key={String(p.dataKey)} style={{ color: p.color }}>
             {p.name}: {Number(p.value).toFixed(1)}
@@ -108,6 +108,17 @@ export function History({
             strokeWidth={1.5}
             dot={false}
             connectNulls
+            isAnimationActive={false}
+          />
+        ))}
+        {/* Dots marking each person's actual submissions (invisible line, dots only). */}
+        {people.map((p) => (
+          <Line
+            key={`${p.login}__pt`}
+            dataKey={`${p.login}__pt`}
+            stroke="none"
+            dot={{ r: 2.5, fill: p.color, strokeWidth: 0 }}
+            legendType="none"
             isAnimationActive={false}
           />
         ))}

@@ -45,6 +45,13 @@ describe("computeTeam (per-person curves, submitted-so-far mean)", () => {
     expect(r3.values.alice).toBe(60);
     expect(r3.values.bob).toBe(40);
     expect(r3.mean).toBe(50);
+
+    // `actual` marks only real submissions (this is what draws the on-curve dots)
+    expect(r1.actual.alice).toBe(80);
+    expect(r1.actual.bob).toBeNull();
+    expect(r2.actual.bob).toBe(40);
+    expect(r2.actual.alice).toBeNull(); // interpolated at t=3, not a submission
+    expect(r3.actual.alice).toBe(60);
   });
 
   it("current is the mean of everyone's latest value", () => {
