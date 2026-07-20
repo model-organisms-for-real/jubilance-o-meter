@@ -11,7 +11,8 @@ import { VotePanel } from "./components/VotePanel";
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const { current, logins, rows } = computeTeam(await getSubmissions());
+  const submissions = await getSubmissions();
+  const { current, logins, rows } = computeTeam(submissions);
   const people = logins.map((l) => ({ login: l, color: colorForLogin(l) }));
   // Flatten to Recharts rows: one numeric key per person, plus the team mean.
   const data = rows.map((r) => {
@@ -30,6 +31,9 @@ export default async function Home() {
 
   const session = await auth();
   const login = session?.githubLogin;
+  // The voter's most recent own submission — the baseline the delta buttons nudge from.
+  const mine = login ? submissions.filter((s) => s.githubLogin === login) : [];
+  const lastMine = mine.length ? mine[mine.length - 1].value : null;
 
   return (
     <main className="wrap">
@@ -55,7 +59,7 @@ export default async function Home() {
           </form>
         ) : isVoter(login) ? (
           <>
-            <VotePanel current={current} />
+            <VotePanel current={current} last={lastMine} />
             <form
               action={async () => {
                 "use server";

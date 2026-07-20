@@ -72,6 +72,50 @@ h2 {
   accent-color: var(--accent);
 }
 
+.deltas {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.delta-btn {
+  flex: 1;
+  appearance: none;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.4rem 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.delta-btn.neg {
+  color: #e08a8a;
+  border-color: rgba(255, 107, 107, 0.35);
+}
+
+.delta-btn.neg.strong {
+  color: #ff6b6b;
+  border-color: rgba(255, 107, 107, 0.6);
+  background: rgba(255, 107, 107, 0.1);
+}
+
+.delta-btn.pos {
+  color: #82c99a;
+  border-color: rgba(75, 199, 110, 0.35);
+}
+
+.delta-btn.pos.strong {
+  color: #4bc76e;
+  border-color: rgba(75, 199, 110, 0.6);
+  background: rgba(75, 199, 110, 0.1);
+}
+
+.delta-btn:hover {
+  filter: brightness(1.25);
+}
+
 .vote-head {
   display: flex;
   align-items: center;
