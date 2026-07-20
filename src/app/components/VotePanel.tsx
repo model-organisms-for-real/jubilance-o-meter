@@ -2,10 +2,19 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { NEUTRAL } from "@/lib/meter";
 
-export function VotePanel({ current }: { current: number }) {
+export function VotePanel({
+  current,
+  last,
+}: {
+  current: number;
+  last: number | null;
+}) {
   const router = useRouter();
   const [value, setValue] = useState(Math.round(current));
+  // Delta buttons are anchored to the voter's last submission (NEUTRAL if none yet).
+  const base = last ?? NEUTRAL;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showHelp, setShowHelp] = useState(false);
@@ -55,6 +64,24 @@ export function VotePanel({ current }: { current: number }) {
           submitted so far, at each moment in time.
         </p>
       )}
+      <div className="deltas">
+        {[-20, -10, 0, 10, 20].map((delta) => {
+          const tone = delta < 0 ? "neg" : delta > 0 ? "pos" : "";
+          const strong = Math.abs(delta) === 20 ? "strong" : "";
+          return (
+            <button
+              key={delta}
+              type="button"
+              className={["delta-btn", tone, strong].filter(Boolean).join(" ")}
+              onClick={() =>
+                setValue(Math.max(0, Math.min(100, base + delta)))
+              }
+            >
+              {delta > 0 ? `+${delta}` : delta}
+            </button>
+          );
+        })}
+      </div>
       <input
         id="jub"
         type="range"
